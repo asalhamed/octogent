@@ -8,6 +8,51 @@ For upstream contributor guidelines, see [AGENTS.md](AGENTS.md).
 For user-facing install steps, see [SETUP.md](SETUP.md).
 For planned enhancements, see [FUTURE.md](FUTURE.md).
 
+## New here? (AI-agent bootstrap)
+
+If you're picking this up on a fresh clone / different machine with no prior
+memory of this project, do this before making recommendations:
+
+1. **Confirm the toolchain is installed.** If any of these are missing, the
+   installer will fail at its first preflight — stop and tell the user.
+   ```powershell
+   node --version       # >= v22 (currently v24 from winget OpenJS.NodeJS.LTS)
+   claude --version     # Claude Code CLI, from winget Anthropic.ClaudeCode
+   pnpm --version       # 10.4.1 via `npm install -g pnpm@10.4.1`
+   git --version
+   ```
+2. **If this clone has never been built here, run the installer once:**
+   ```powershell
+   cd <repo-root>
+   powershell -ExecutionPolicy Bypass -File .\install-octogent.ps1
+   ```
+   Idempotent; safe to re-run.
+3. **Seed memory (first session on this machine only).** The memory system
+   at `%USERPROFILE%\.claude\projects\<project-slug>\memory\` starts empty on
+   a new machine. Save these as separate files once you've verified them:
+   - User memory — the user is the fork owner (check `git config
+     user.email` and the commit author on `master`), Windows, PowerShell
+     primary shell.
+   - Project memory — fork URL, current `master` tip, install status from
+     section [§ Current state](#current-state), and the "Known quirks"
+     section below (captured once so future sessions don't re-derive).
+   - Reference memory — [SETUP.md](SETUP.md), [FUTURE.md](FUTURE.md), and
+     [AGENTS.md](AGENTS.md) are the canonical reference docs in this repo.
+4. **Don't duplicate this file into memory.** `CLAUDE.md` auto-loads into
+   every session. Save only derived or cross-session facts in memory, not
+   what's already written here.
+
+## Current state
+
+- **Fork:** <https://github.com/asalhamed/octogent>. Default branch `master`.
+- **Upstream:** <https://github.com/hesamsheikh/octogent> (parent, default
+  branch `main`). Add as `upstream` remote to pull in upstream changes.
+- **End-to-end install verified on 2026-04-24.** Full Deck flow
+  (`tentacle create` → `terminal create` → `channel send`/`list`) works.
+- **Install tooling (bundled):** [install-octogent.ps1](install-octogent.ps1),
+  [update-octogent.ps1](update-octogent.ps1),
+  [octogent-profile.ps1](octogent-profile.ps1).
+
 ## Why this fork exists
 
 The goal is to install Octogent globally on Windows so `octogent` runs
@@ -103,10 +148,43 @@ next time:
 - [octogent-profile.ps1](octogent-profile.ps1) — PowerShell helpers
   (`Start-Octogent` / `octogent-here`, `Get-OctogentStatus` /
   `octogent-status`, `Use-OctogentProject` / `oproj`).
+- [windows-terminal-profile.json](windows-terminal-profile.json) —
+  ready-to-merge Windows Terminal profile snippet (the "🐙 Octogent"
+  entry that launches `pwsh -NoExit -Command octogent-here`).
 - [SETUP.md](SETUP.md) — user-facing install + troubleshooting doc.
 - [FUTURE.md](FUTURE.md) — backlog (tab-completion, prompt hint,
   auto-update, templates, cross-machine registry, etc.).
 - [AGENTS.md](AGENTS.md) — upstream contributor guidelines.
+
+## Setup files that live outside the repo
+
+These get created on the user's machine by setup; not committed, so they
+must be recreated (or copied) on each new machine.
+
+- **pwsh profile** at `$PROFILE`
+  (`%USERPROFILE%\Documents\PowerShell\Microsoft.PowerShell_profile.ps1`).
+  Dot-sources [octogent-profile.ps1](octogent-profile.ps1) so
+  `octogent-here` / `octogent-status` / `oproj` are available in every
+  pwsh session:
+  ```powershell
+  $octogentHelper = if ($env:OCTOGENT_PROFILE) { $env:OCTOGENT_PROFILE }
+                    else { Join-Path $env:USERPROFILE 'Octogent\octogent-profile.ps1' }
+  if (Test-Path -LiteralPath $octogentHelper) { . $octogentHelper }
+  ```
+  If the clone is not at `$env:USERPROFILE\Octogent`, set
+  `$env:OCTOGENT_PROFILE` to the helper's absolute path.
+- **Windows Terminal profile** at
+  `%LOCALAPPDATA%\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json`.
+  Merge the object from
+  [windows-terminal-profile.json](windows-terminal-profile.json) into
+  `profiles.list`. The GUID is stable across machines; don't regenerate
+  it when copying.
+- **Codex shim** at `%APPDATA%\npm\codex.cmd`. Written automatically by
+  `install-octogent.ps1` when winget's Codex install lands a binary but
+  can't symlink the `codex` alias (happens unless Developer Mode is on).
+- **PowerShell execution policy** — set once with
+  `Set-ExecutionPolicy RemoteSigned -Scope CurrentUser` so `npm.ps1` /
+  `pnpm.ps1` shims load.
 
 ## Re-cloning from scratch
 

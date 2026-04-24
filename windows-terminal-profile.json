@@ -1,0 +1,11 @@
+{
+  "_readme": "Drop this object into the `profiles.list` array of your Windows Terminal settings.json. Settings path: %LOCALAPPDATA%\\Packages\\Microsoft.WindowsTerminal_8wekyb3d8bbwe\\LocalState\\settings.json. The GUID is stable — do not re-generate when copying between machines.",
+  "guid": "{0c706f3f-7c7a-5b5b-9e11-0c70ccb5af0f}",
+  "hidden": false,
+  "name": "\uD83D\uDC19 Octogent",
+  "commandline": "pwsh.exe -NoExit -Command octogent-here",
+  "startingDirectory": "%USERPROFILE%",
+  "tabTitle": "Octogent",
+  "icon": "\uD83D\uDC19",
+  "suppressApplicationTitle": true
+}
