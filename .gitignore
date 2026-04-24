@@ -12,3 +12,6 @@
 **/coverage/
 
 .octogent
+
+# Local install/update transcripts
+install-log.txt
