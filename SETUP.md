@@ -92,7 +92,7 @@ octogent channel send terminal-2 "Need review on the request parser changes"
 To pull in upstream changes, use the bundled update script (idempotent; no-ops if already up to date):
 
 ```powershell
-cd C:\Users\asalh\Octogent
+cd $env:USERPROFILE\Octogent
 powershell -ExecutionPolicy Bypass -File .\update-octogent.ps1
 # or -Force to rebuild without upstream changes
 # or -NoSmokeTest to skip the CLI / node-pty probes
@@ -102,9 +102,13 @@ The script fetches, fast-forwards the current branch, runs `pnpm install` only w
 
 ## 6. Where things live
 
-- `C:\Users\asalh\Octogent\` — this source checkout (rebuild + reinstall here to update)
+The examples below assume this source checkout is at `$env:USERPROFILE\Octogent`, but the scripts don't care — they resolve paths from their own location via `$MyInvocation.MyCommand.Path`, so you can clone anywhere.
+
+- `<repo-root>\` — this source checkout (rebuild + reinstall here to update)
+- `<repo-root>\octogent-profile.ps1` — PowerShell helpers; referenced by `$PROFILE` via `$env:USERPROFILE\Octogent\octogent-profile.ps1` (edit that one line of the PowerShell profile if you cloned elsewhere)
 - `<project>\.octogent\` — per-project tentacles, worktrees, `project.json`
 - `%USERPROFILE%\.octogent\projects\<project-id>\state\` — runtime state, transcripts, monitor cache
+- `%APPDATA%\npm\` — where `octogent`, `pnpm`, and the `codex.cmd` shim land (should be on user PATH after Node is installed)
 
 ## 7. Verified install flow
 
@@ -121,9 +125,9 @@ The install script was validated end-to-end in a Node 22 sandbox:
 
 - **`octogent: command not found`** — re-open your terminal after `npm install -g .`,
   or run `npm root -g` and make sure that `bin` folder is on PATH.
-- **`pnpm` is missing** — run `corepack enable` then `corepack prepare pnpm@10.4.1 --activate`.
+- **`pnpm` is missing** — the install script tries `corepack enable` first and falls back to `npm install -g pnpm@10.4.1`. If you want to force the npm path (e.g. avoiding admin elevation), install pnpm directly before running the script: `npm install -g pnpm@10.4.1`.
 - **"Ignored build scripts: node-pty, ..." during `pnpm install`** — expected. node-pty ships a prebuilt binary for Windows x64 under `prebuilds/win32-x64/pty.node` that loads at runtime. The script's post-install smoke test will catch it if the binding actually fails to load.
-- **node-pty native module fails to load (Windows ARM64 or unusual platform)** — install Visual Studio Build Tools with the C++ workload plus Python 3, then run `pnpm rebuild node-pty` from `C:\Users\asalh\Octogent`.
+- **node-pty native module fails to load (Windows ARM64 or unusual platform)** — install Visual Studio Build Tools with the C++ workload plus Python 3, then run `pnpm rebuild node-pty` from `$env:USERPROFILE\Octogent`.
 - **Startup warns about `codex` or `gh`** — both are optional. `claude` is the supported provider; install Claude Code if it's not on PATH.
 - **Port already in use** — Octogent auto-picks the next free port starting at 8787; check the console output for the actual URL.
 - **Stale terminals after restart** — use `octogent terminal list`, `stop`, `kill`, `prune`.

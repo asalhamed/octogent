@@ -2,6 +2,20 @@
 # Installs Octogent (hesamsheikh/octogent) from this cloned repo as a global CLI.
 # Run from the repo root:
 #   powershell -ExecutionPolicy Bypass -File .\install-octogent.ps1
+# Or override defaults:
+#   powershell -ExecutionPolicy Bypass -File .\install-octogent.ps1 -PnpmVersion 10.4.1 -SkipCodexShim
+#
+# Environment overrides (set before invocation):
+#   $env:OCTOGENT_PNPM_VERSION     -> overrides -PnpmVersion default
+#   $env:OCTOGENT_NPM_BIN          -> where to write shims (default: $env:APPDATA\npm)
+#   $env:OCTOGENT_CODEX_PACKAGE    -> winget Codex install dir (default: $env:LOCALAPPDATA\...OpenAI.Codex...)
+
+param(
+    [string]$PnpmVersion   = $(if ($env:OCTOGENT_PNPM_VERSION) { $env:OCTOGENT_PNPM_VERSION } else { '10.4.1' }),
+    [string]$NpmBin        = $(if ($env:OCTOGENT_NPM_BIN) { $env:OCTOGENT_NPM_BIN } else { Join-Path $env:APPDATA 'npm' }),
+    [string]$CodexPackage  = $(if ($env:OCTOGENT_CODEX_PACKAGE) { $env:OCTOGENT_CODEX_PACKAGE } else { Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages\OpenAI.Codex_Microsoft.Winget.Source_8wekyb3d8bbwe' }),
+    [switch]$SkipCodexShim
+)
 
 $ErrorActionPreference = 'Stop'
 
@@ -45,28 +59,41 @@ if ($major -lt 22) {
 
 # --- Ensure pnpm
 if (-not (Test-Cmd 'pnpm')) {
-    Write-Host "pnpm not found. Trying corepack first..."
+    Write-Host ("pnpm not found. Trying corepack first (target version {0})..." -f $PnpmVersion)
     $corepackFailed = $false
     try {
         & corepack enable 2>&1 | Out-Host
         if ($LASTEXITCODE -ne 0) { $corepackFailed = $true }
         if (-not $corepackFailed) {
-            & corepack prepare pnpm@10.4.1 --activate 2>&1 | Out-Host
+            & corepack prepare ("pnpm@" + $PnpmVersion) --activate 2>&1 | Out-Host
             if ($LASTEXITCODE -ne 0) { $corepackFailed = $true }
         }
     } catch {
         $corepackFailed = $true
     }
     # `corepack enable` tries to write shims into the Node install dir
-    # (`C:\Program Files\nodejs\`), which requires admin on a standard Windows
-    # Node install. Fall back to npm's per-user global prefix.
+    # (e.g. `C:\Program Files\nodejs\`), which requires admin on a standard
+    # Windows Node install. Fall back to npm's per-user global prefix.
     if ($corepackFailed -or -not (Test-Cmd 'pnpm')) {
         Write-Host "corepack path did not work (likely needs admin). Installing pnpm via npm -g..."
-        & npm install -g pnpm@10.4.1
+        & npm install -g ("pnpm@" + $PnpmVersion)
         if ($LASTEXITCODE -ne 0) { throw "Could not install pnpm via npm." }
     }
 }
 Write-Host ("pnpm:  " + (& pnpm --version))
+
+# --- Ensure a `codex` shim if winget failed to symlink one
+# (winget OpenAI.Codex drops the binary but can't create the `codex.exe` alias
+# without Developer Mode; we front it with a .cmd in the npm bin dir.)
+if (-not $SkipCodexShim) {
+    $codexExe  = Join-Path $CodexPackage 'codex-x86_64-pc-windows-msvc.exe'
+    $codexShim = Join-Path $NpmBin 'codex.cmd'
+    if ((Test-Path -LiteralPath $codexExe) -and -not (Test-Cmd 'codex')) {
+        if (-not (Test-Path -LiteralPath $NpmBin)) { New-Item -ItemType Directory -Path $NpmBin -Force | Out-Null }
+        Write-Host ("Creating codex shim at {0}" -f $codexShim)
+        Set-Content -LiteralPath $codexShim -Encoding ASCII -Value @("@echo off", ('"' + $codexExe + '" %*'))
+    }
+}
 
 # --- Warn-only checks
 foreach ($tool in 'git','gh','curl','claude') {
